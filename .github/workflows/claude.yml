@@ -5,8 +5,8 @@
 #
 # Model: write "model:sonnet" or "model:haiku" in the comment, or add it as an issue
 # label; otherwise Opus.
-# All runs use medium effort. One run per issue at a time: a second request on the
-# same issue waits for the first to finish.
+# All runs use medium effort. One run per issue at a time: while one runs, only the
+# newest waiting request is kept, and it reads the whole thread.
 name: Claude
 
 on:
@@ -61,8 +61,6 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: "claude"
-          # Temporary while testing: shows the full error in the run log.
-          show_full_output: true
           claude_args: |
             --model ${{ steps.model.outputs.name }}
             --effort medium
