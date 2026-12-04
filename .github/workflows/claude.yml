@@ -3,7 +3,8 @@
 # pull request. Runs on Tomas's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), not
 # a paid API key. Public repository: GitHub Actions minutes are free.
 #
-# Model per issue: label "model:sonnet" or "model:haiku"; no model label means Opus.
+# Model: write "model:sonnet" or "model:haiku" in the comment, or add it as an issue
+# label; otherwise Opus.
 # All runs use medium effort. One run per issue at a time: a second request on the
 # same issue waits for the first to finish.
 name: Claude
@@ -37,15 +38,22 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Pick the model from the issue's labels
+      - name: Pick the model from the comment or the issue's labels
         id: model
         env:
           LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+          COMMENT: ${{ github.event.comment.body }}
         run: |
+          # "model:sonnet" or "model:haiku" written in the comment wins, then a label.
           model="claude-opus-5-5"
           case "$LABELS" in
             *'"model:sonnet"'*) model="claude-sonnet-5-5" ;;
             *'"model:haiku"'*) model="claude-haiku-5-5" ;;
+          esac
+          case "$COMMENT" in
+            *model:sonnet*) model="claude-sonnet-5-5" ;;
+            *model:haiku*) model="claude-haiku-5-5" ;;
+            *model:opus*) model="claude-opus-5-5" ;;
           esac
           echo "name=$model" >> "$GITHUB_OUTPUT"
 
