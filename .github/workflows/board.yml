@@ -1,7 +1,8 @@
 # Puts every new issue of this repository on Tomas's board
 # (github.com/users/tomasminarik/projects/1); the board's own workflow sets it to
 # Backlog. The board allows one built-in auto-add, used by the hub repository, so
-# the other repositories add their issues here. Uses the BOARD_TOKEN secret.
+# the other repositories add their issues here. It also sets the card's "Project"
+# field (the coloured chip) to this repository. Uses the BOARD_TOKEN secret.
 name: Board
 
 on:
@@ -18,6 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
           ISSUE_NODE: ${{ github.event.issue.node_id }}
+          REPO: ${{ github.event.repository.name }}
         run: |
           set -euo pipefail
           q='query($login:String!,$num:Int!){user(login:$login){projectV2(number:$num){id field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}}}'
@@ -26,3 +28,14 @@ jobs:
           item=$(gh api graphql -f query='mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}' \
             -f p="$project" -f c="$ISSUE_NODE" --jq '.data.addProjectV2ItemById.item.id')
           echo "Added to the board: $item"
+
+          # Project field: the option named like this repository.
+          norm='ascii_downcase | gsub("[^a-z0-9]"; "")'
+          pq='query($login:String!,$num:Int!){user(login:$login){projectV2(number:$num){field(name:"Project"){... on ProjectV2SingleSelectField{id options{id name}}}}}}'
+          pf=$(gh api graphql -f query="$pq" -f login=tomasminarik -F num=1)
+          field=$(jq -r '.data.user.projectV2.field.id // empty' <<<"$pf")
+          option=$(jq -r --arg s "$REPO" ".data.user.projectV2.field.options[]? | select((.name|$norm) == (\$s|$norm)) | .id" <<<"$pf")
+          if [ -z "$field" ] || [ -z "$option" ]; then echo "No Project option for $REPO"; exit 0; fi
+          gh api graphql -f query='mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){projectV2Item{id}}}' \
+            -f p="$project" -f i="$item" -f f="$field" -f o="$option" > /dev/null
+          echo "Project set to $REPO"
