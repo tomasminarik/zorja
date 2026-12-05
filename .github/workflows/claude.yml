@@ -4,9 +4,14 @@
 # a paid API key. Public repository: GitHub Actions minutes are free.
 #
 # Model: write "model:sonnet" or "model:haiku" in the comment, or add it as an issue
-# label; otherwise Opus.
-# All runs use medium effort. One run per issue at a time: while one runs, only the
-# newest waiting request is kept, and it reads the whole thread.
+# label; otherwise Opus. All runs use medium effort. One run per issue at a time:
+# while one runs, only the newest waiting request is kept, and it reads the whole
+# thread.
+#
+# Board (github.com/users/tomasminarik/projects/1): a run moves the card to
+# Building and clears "needs input" and "needs approval"; Claude sets one of them
+# again when it stops. Uses the BOARD_TOKEN secret; if it is missing, Claude still
+# runs.
 name: Claude
 
 on:
@@ -23,8 +28,14 @@ concurrency:
 
 jobs:
   claude:
-    # Only the repository owner can start a run; comments by anyone else are ignored.
-    if: github.actor == github.repository_owner
+    # Only the repository owner can start a run, and only with @claude or the label.
+    if: >-
+      github.actor == github.repository_owner && (
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude') ||
+      (github.event_name == 'issues' && github.event.action == 'opened' &&
+        (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -37,6 +48,35 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
+
+      - name: Move the card to Building
+        if: github.event.issue && !github.event.issue.pull_request
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
+          ISSUE_NODE: ${{ github.event.issue.node_id }}
+          STATUS: Building
+        run: |
+          set -euo pipefail
+          q='query($login:String!,$num:Int!){user(login:$login){projectV2(number:$num){id field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}}}'
+          board=$(gh api graphql -f query="$q" -f login=tomasminarik -F num=1)
+          project=$(jq -r '.data.user.projectV2.id' <<<"$board")
+          item=$(gh api graphql -f query='mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}' \
+            -f p="$project" -f c="$ISSUE_NODE" --jq '.data.addProjectV2ItemById.item.id')
+          field=$(jq -r '.data.user.projectV2.field.id' <<<"$board")
+          option=$(jq -r --arg s "$STATUS" '.data.user.projectV2.field.options[] | select(.name==$s) | .id' <<<"$board")
+          gh api graphql -f query='mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){projectV2Item{id}}}' \
+            -f p="$project" -f i="$item" -f f="$field" -f o="$option" > /dev/null
+          echo "Card is in $STATUS"
+
+      - name: Clear the waiting labels
+        if: github.event.issue
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue edit "$NUMBER" -R "$GITHUB_REPOSITORY" --remove-label "needs input" --remove-label "needs approval" || true
 
       - name: Pick the model from the comment or the issue's labels
         id: model
@@ -58,9 +98,13 @@ jobs:
           echo "name=$model" >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: "claude"
           claude_args: |
             --model ${{ steps.model.outputs.name }}
             --effort medium
+            --allowedTools "Bash(gh issue edit:*),Bash(gh issue view:*)"
+            --append-system-prompt "Board rules. This issue or pull request is a card on Tomas's board. If you need an answer from Tomas before you can go on, ask in your comment and run `gh issue edit ${{ github.event.issue.number }} --add-label 'needs input'`; do not build anything yet. When the work is finished and ready for him to check, say what you did and how to check it, and run `gh issue edit ${{ github.event.issue.number }} --add-label 'needs approval'`. If the work needs Tomas's Mac (local scripts, files in incoming/, Figma, secrets that live only on his computer), do not attempt it: write what he needs to do and how to start it on the Mac, and add the labels 'runs-on:mac' and 'needs input'. End every reply with the line 'Ran on <your model name>'."

@@ -17,3 +17,12 @@ Every step re-sends the whole conversation, so context size is the main cost.
 - Images stay in context for the rest of the session. Check Figma with `get_metadata` or layer data while working, and take one screenshot to confirm at the end, not one after every change. Same for simulator screenshots.
 - Run long visual check loops and broad searches in a subagent, so their images and output stay out of this conversation.
 - When a task is done, say so and suggest a new session instead of starting the next task here.
+
+## Board
+
+Tasks for this project live as GitHub issues on Tomas's board
+(github.com/users/tomasminarik/projects/1); how it works is in the private hub
+repository's `docs/PLAN.md`. A decision made in chat that affects an issue is
+written to that issue as a comment starting "From chat, <date>:", and the issue
+body is updated if the scope changed. Questions go before building (label
+`needs input`), finished work after it (label `needs approval`).
