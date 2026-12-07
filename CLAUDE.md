@@ -7,7 +7,7 @@
 - `api/openapi.json` and `api/examples/`: the frozen v1 contract.
 - `docs/`: product, model, API, hosting and decisions.
 - `site/`: the zorja.app website.
-- `_private/` (local only, never committed): the build plan with Figma node links, the store listing, research and archived records. See `_private/README.md`; read it only when the task needs it.
+- The build plan with Figma node links, the store listing, research and archived records live in Tomas's private hub repository at `projects/zorja/` (index in its `README.md`); read them only when the task needs them. `_private/` (local only, never committed) keeps only images, video and other material that must stay on the Mac.
 
 ## Keeping sessions lean
 

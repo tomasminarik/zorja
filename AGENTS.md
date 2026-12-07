@@ -26,7 +26,7 @@ No backend change may silently alter the meaning of a published field. Contract 
 ## Workflow
 
 - Commit completed, verified changes. Ask Tomas before pushing unless he has explicitly authorized the push in the current request.
-- This repository is public. Never commit secrets, account or project IDs, personal data, or material meant to stay private; put the latter in the local `_private/` folder (excluded through `.git/info/exclude`, indexed in `_private/README.md`).
+- This repository is public. Never commit secrets, account or project IDs, personal data, or material meant to stay private; put plans, listings and research in the private hub repository at `projects/zorja/`, and only material that must never leave the Mac in the local `_private/` folder (excluded through `.git/info/exclude`).
 - The archived private repository `tomasminarik/zorja-private` is frozen history. All work happens here.
 - Keep the contract, examples, documentation and implementation consistent in the same repository.
 - The v1 API interface is frozen at 1.0.0 and live at `api.zorja.app`. Identify breaking changes explicitly and use a new major path for incompatible changes. The activity-coverage method is decided (docs/decisions.md); scientific calibration remains open and must not be claimed.
