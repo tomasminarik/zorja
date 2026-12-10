@@ -61,6 +61,6 @@ Location-based ranking of nearby places, route planning, maps, accounts, and a l
 
 ## Decisions still open
 
-Empirical model thresholds. Ireland, Estonia, Latvia, Lithuania and Germany may join the launch regions later.
+Empirical model thresholds.
 
 All decisions in force, including those made in reviews, are listed on the [decisions page](decisions.md).
